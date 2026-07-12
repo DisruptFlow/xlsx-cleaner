@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Очистка Excel</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      background: #f0f2f5;
+      color: #1a1a2e;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: #1a1a2e;
+    }
+
+    .subtitle {
+      color: #6b7280;
+      font-size: 0.9rem;
+      margin-bottom: 28px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 20px;
+      border: 1px solid #e5e7eb;
+    }
+
+    .card-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #6b7280;
+      margin-bottom: 16px;
+    }
+
+    /* Зона загрузки файла */
+    .drop-zone {
+      border: 2px dashed #d1d5db;
+      border-radius: 10px;
+      padding: 36px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+
+    .drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .drop-icon {
+      font-size: 2.5rem;
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .drop-text {
+      font-size: 1rem;
+      color: #374151;
+      margin-bottom: 4px;
+    }
+
+    .drop-hint {
+      font-size: 0.8rem;
+      color: #9ca3af;
+    }
+
+    .file-selected {
+      margin-top: 12px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      color: #166534;
+    }
+
+    .file-selected.visible { display: flex; }
+
+    .file-name {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Опции */
+    .option-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .option {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid #e5e7eb;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      user-select: none;
+    }
+
+    .option:hover {
+      background: #f9fafb;
+      border-color: #d1d5db;
+    }
+
+    .option input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      min-width: 18px;
+      accent-color: #2563eb;
+      cursor: pointer;
+      margin-top: 1px;
+    }
+
+    .option-text {}
+
+    .option-label {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: #111827;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .option-desc {
+      font-size: 0.82rem;
+      color: #6b7280;
+      line-height: 1.4;
+    }
+
+    .option.warning-option {
+      border-color: #fde68a;
+      background: #fffbeb;
+    }
+
+    .option.warning-option:hover {
+      background: #fef3c7;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 99px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .badge-warning { background: #fde68a; color: #92400e; }
+    .badge-info    { background: #dbeafe; color: #1e40af; }
+
+    .divider {
+      border: none;
+      border-top: 1px solid #e5e7eb;
+      margin: 8px 0;
+    }
+
+    /* Блок анализа */
+    .analysis-block {
+      display: none;
+      margin-bottom: 20px;
+    }
+
+    .analysis-block.visible { display: block; }
+
+    .analysis-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.87rem;
+      margin-bottom: 8px;
+    }
+
+    .analysis-item.ok   { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+    .analysis-item.warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+    .analysis-item.info { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+
+    .analysis-icon { font-size: 1.1rem; flex-shrink: 0; }
+
+    .analysis-details {
+      margin-top: 4px;
+      font-size: 0.8rem;
+      opacity: 0.8;
+    }
+
+    /* Кнопки */
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+      text-decoration: none;
+    }
+
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: #2563eb;
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+
+    .btn-secondary {
+      background: #f3f4f6;
+      color: #374151;
+      border: 1px solid #e5e7eb;
+    }
+    .btn-secondary:hover:not(:disabled) { background: #e5e7eb; }
+
+    .btn-success {
+      background: #16a34a;
+      color: #fff;
+    }
+    .btn-success:hover:not(:disabled) { background: #15803d; }
+
+    /* Прогресс / статус */
+    .status-line {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.88rem;
+      color: #6b7280;
+      margin-top: 14px;
+    }
+    .status-line.visible { display: flex; }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid #e5e7eb;
+      border-top-color: #2563eb;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-box {
+      display: none;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 12px 16px;
+      color: #991b1b;
+      font-size: 0.88rem;
+      margin-top: 14px;
+    }
+    .error-box.visible { display: block; }
+
+    /* Конфликт опций */
+    .conflict-hint {
+      display: none;
+      font-size: 0.8rem;
+      color: #b45309;
+      margin-top: 6px;
+      padding: 6px 10px;
+      background: #fffbeb;
+      border-radius: 6px;
+      border: 1px solid #fde68a;
+    }
+    .conflict-hint.visible { display: block; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <h1>Очистка Excel-файлов</h1>
+  <p class="subtitle">Исправляет используемый диапазон, убирает форматирование, снимает защиту и разрывает связи — без Office</p>
+
+  <!-- Загрузка файла -->
+  <div class="card">
+    <div class="card-title">Файл</div>
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept=".xlsx,.xlsm,.xlsb,.xltm,.xlam,.xls,.xla">
+      <span class="drop-icon">📂</span>
+      <div class="drop-text">Нажмите или перетащите файл Excel</div>
+      <div class="drop-hint">Поддерживаются: .xlsx, .xlsm, .xlsb, .xltm, .xlam, .xls</div>
+    </div>
+    <div class="file-selected" id="fileSelected">
+      <span>✅</span>
+      <span class="file-name" id="fileName"></span>
+    </div>
+  </div>
+
+  <!-- Результат анализа -->
+  <div class="analysis-block" id="analysisBlock">
+    <div class="card">
+      <div class="card-title">Анализ файла</div>
+      <div id="analysisContent"></div>
+    </div>
+  </div>
+
+  <!-- Опции -->
+  <div class="card">
+    <div class="card-title">Что сделать</div>
+    <div class="option-group">
+
+      <label class="option">
+        <input type="checkbox" id="opt_fix_range" checked>
+        <div class="option-text">
+          <span class="option-label">Исправить используемый диапазон</span>
+          <span class="option-desc">Ctrl+End будет попадать на последнюю строку с данными, а не на строку 65535</span>
+        </div>
+      </label>
+
+      <label class="option warning-option">
+        <input type="checkbox" id="opt_clear_all">
+        <div class="option-text">
+          <span class="option-label">
+            Полная очистка форматирования
+            <span class="badge badge-warning">Радикально</span>
+          </span>
+          <span class="option-desc">Удаляет все стили полностью — через распаковку xlsx и замену styles.xml. Данные сохраняются, форматирование исчезает целиком</span>
+        </div>
+      </label>
+
+      <label class="option">
+        <input type="checkbox" id="opt_clear_fills">
+        <div class="option-text">
+          <span class="option-label">Очистить только заливку и границы</span>
+          <span class="option-desc">Убирает цвет фона и рамки ячеек, сохраняя шрифты, числовые форматы и выравнивание</span>
+        </div>
+      </label>
+
+      <div class="conflict-hint" id="conflictHint">
+        Нельзя одновременно выбрать «Полную очистку» и «Только заливку/границы» — полная очистка включает в себя всё.
+        Будет применена только полная очистка.
+      </div>
+
+      <hr class="divider">
+
+      <label class="option">
+        <input type="checkbox" id="opt_remove_protection">
+        <div class="option-text">
+          <span class="option-label">Снять защиту листов</span>
+          <span class="option-desc">Сбрасывает защиту листа паролем — файл откроется без запроса пароля</span>
+        </div>
+      </label>
+
+      <label class="option">
+        <input type="checkbox" id="opt_remove_wb_protection">
+        <div class="option-text">
+          <span class="option-label">Снять защиту книги (структура / окна)</span>
+          <span class="option-desc">Удаляет «Защитить книгу» — снимаются блокировки добавления/удаления/переименования листов и закрепления окон, даже если стояла парольная защита. Не снимает шифрование файла на открытие — такие файлы вообще не открываются как zip и требуют знания пароля</span>
+        </div>
+      </label>
+
+      <label class="option">
+        <input type="checkbox" id="opt_break_links">
+        <div class="option-text">
+          <span class="option-label">
+            Разорвать внешние связи
+            <span class="badge badge-info">Рекомендуется</span>
+          </span>
+          <span class="option-desc">Удаляет ссылки на другие файлы — файл откроется без запроса обновить данные</span>
+        </div>
+      </label>
+
+      <hr class="divider">
+
+      <label class="option">
+        <input type="checkbox" id="opt_remove_comments">
+        <div class="option-text">
+          <span class="option-label">Удалить примечания</span>
+          <span class="option-desc">Убирает все примечания к ячейкам (обычные и современные threaded-комментарии Office 365), а также связанные VML-формы</span>
+        </div>
+      </label>
+
+      <label class="option">
+        <input type="checkbox" id="opt_remove_cf">
+        <div class="option-text">
+          <span class="option-label">Удалить условное форматирование</span>
+          <span class="option-desc">Удаляет все правила условного форматирования со всех листов, включая расширенные правила (x14). Обычное форматирование ячеек сохраняется</span>
+        </div>
+      </label>
+
+      <label class="option">
+        <input type="checkbox" id="opt_remove_hyperlinks">
+        <div class="option-text">
+          <span class="option-label">Удалить гиперссылки</span>
+          <span class="option-desc">Убирает все гиперссылки в ячейках. Текст ячейки остаётся — пропадает только переход по клику</span>
+        </div>
+      </label>
+
+      <label class="option warning-option">
+        <input type="checkbox" id="opt_remove_formulas">
+        <div class="option-text">
+          <span class="option-label">
+            Удалить формулы, оставить значения
+            <span class="badge badge-warning">Необратимо</span>
+          </span>
+          <span class="option-desc">Заменяет формулы их рассчитанными значениями (берётся последний результат, сохранённый Excel'ем). После операции пересчёт работать не будет</span>
+        </div>
+      </label>
+
+    </div>
+  </div>
+
+  <!-- Снятие защиты с VBA-проекта (макросы) -->
+    <div class="card" id="vbaCard">
+      <div class="card-title">Снять пароль с VBA-проекта (макросы)</div>
+      <p style="font-size:0.88rem; color:#6b7280; line-height:1.5; margin-bottom:14px;">
+        Если в редакторе VBA (Alt+F11) проект помечен «(заблокирован для просмотра)»
+        и просит пароль — это пароль на сам проект, а не на макросы.
+        Сами модули VBA не зашифрованы, защита снимается заменой одного флага в проекте.
+        Поддерживается: <strong>.xlsm</strong>, <strong>.xlsb</strong>,
+        <strong>.xltm</strong>, <strong>.xlam</strong>, <strong>.xls</strong>.
+        После открытия в Excel может появиться предупреждение «обнаружена ошибка в проекте» —
+        нажмите «Да» и сохраните файл.
+      </p>
+      <div class="btn-row">
+        <button class="btn btn-success" id="btnUnlockVba" disabled>
+          🔓 Снять защиту VBA и скачать
+        </button>
+      </div>
+      <div id="vbaResult" style="display:none; margin-top:12px; padding:12px 14px; border-radius:8px; font-size:0.9rem;"></div>
+    </div>
+
+    <!-- Анализ макросов VBA: исходники + рекомендации по оптимизации -->
+    <div class="card" id="macrosCard">
+      <div class="card-title">Анализ и оптимизация макросов</div>
+      <p style="font-size:0.88rem; color:#6b7280; line-height:1.5; margin-bottom:14px;">
+        Распаковывает <code>vbaProject.bin</code>, извлекает исходники всех модулей
+        VBA и ищет типичные тормоза и плохие практики:
+        <code>.Select</code>/<code>.Activate</code> вместо прямых ссылок,
+        неотключённый <code>ScreenUpdating</code>, обращения к <code>Cells</code>/<code>Range</code>
+        в циклах вместо массивов, незакрытые <code>On Error Resume Next</code>,
+        <code>Application.Volatile</code> в UDF, вызовы <code>Shell</code>/WinAPI и др.
+        Поддерживается: .xlsm, <strong>.xlsb</strong>, .xltm, .xlam, .xls.
+      </p>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="btnAnalyzeMacros" disabled>
+          🧩 Проанализировать макросы
+        </button>
+        <button class="btn btn-success" id="btnFixReport" disabled>
+          📝 Скачать отчёт с правками
+        </button>
+      </div>
+      <div id="macrosResult" style="display:none; margin-top:12px; padding:12px 14px; border-radius:8px; font-size:0.9rem;"></div>
+      <div id="macrosReportBlock" style="display:none; margin-top:12px;"></div>
+    </div>
+
+    <!-- Аудит зависимостей: почему файл медленно открывается -->
+    <div class="card" id="inspectCard">
+      <div class="card-title">Анализ медленного открытия</div>
+      <p style="font-size:0.88rem; color:#6b7280; line-height:1.5; margin-bottom:14px;">
+        Проверяет, какие зависимости тормозят открытие файла:
+        внешние связи на другие книги, подключения к данным с авто-обновлением,
+        кэши сводных таблиц, встроенные OLE-объекты, крупные изображения,
+        волатильные функции (INDIRECT, OFFSET, NOW и т.п.),
+        раздутый словарь строк. Поддерживается: .xlsx, .xlsm, .xlsb.
+      </p>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="btnInspect" disabled>
+          🔬 Проанализировать зависимости
+        </button>
+      </div>
+      <div id="inspectResult" style="display:none; margin-top:12px; padding:12px 14px; border-radius:8px; font-size:0.9rem;"></div>
+      <div id="inspectReportBlock" style="display:none; margin-top:12px;"></div>
+    </div>
+
+  <!-- Действия -->
+  <div class="card">
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="btnAnalyze" disabled>
+        🔍 Анализ файла
+      </button>
+      <button class="btn btn-primary" id="btnClean" disabled>
+        ✨ Очистить и скачать
+      </button>
+    </div>
+
+    <div class="status-line" id="statusLine">
+      <div class="spinner"></div>
+      <span id="statusText">Обработка...</span>
+    </div>
+
+    <div class="error-box" id="errorBox"></div>
+  </div>
+
+</div>
+
+<script>
+  const fileInput   = document.getElementById('fileInput');
+  const dropZone    = document.getElementById('dropZone');
+  const fileSelected = document.getElementById('fileSelected');
+  const fileNameEl  = document.getElementById('fileName');
+  const btnAnalyze  = document.getElementById('btnAnalyze');
+  const btnClean    = document.getElementById('btnClean');
+  const statusLine  = document.getElementById('statusLine');
+  const statusText  = document.getElementById('statusText');
+  const errorBox    = document.getElementById('errorBox');
+  const analysisBlock = document.getElementById('analysisBlock');
+  const analysisContent = document.getElementById('analysisContent');
+
+  const optClearAll  = document.getElementById('opt_clear_all');
+  const optClearFills = document.getElementById('opt_clear_fills');
+  const conflictHint = document.getElementById('conflictHint');
+
+  // В шаблоне кнопка снятия защиты VBA называется btnUnlockVba,
+  // аудит зависимостей — btnInspect, анализ макросов — btnAnalyzeMacros.
+  const btnUnlockVba      = document.getElementById('btnUnlockVba');
+  const btnInspect        = document.getElementById('btnInspect');
+  const btnAnalyzeMacros  = document.getElementById('btnAnalyzeMacros');
+  const btnFixReport      = document.getElementById('btnFixReport');
+  // Старое имя оставляем как алиас на случай, если оно где-то ещё используется.
+  const btnCrack          = btnUnlockVba;
+  const crackUserPassword = document.getElementById('crackUserPassword');
+  const crackUseCommon    = document.getElementById('crackUseCommon');
+  const crackWordlist     = document.getElementById('crackWordlist');
+  const crackCharset      = document.getElementById('crackCharset');
+  const crackMaxLength    = document.getElementById('crackMaxLength');
+  const crackMaxSeconds   = document.getElementById('crackMaxSeconds');
+  // В шаблоне результат снятия защиты VBA лежит в #vbaResult, оставляем алиас.
+  const crackResult       = document.getElementById('crackResult')
+                          || document.getElementById('vbaResult');
+
+  let currentFile = null;
+
+  // --- Drag & drop ---
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file) setFile(file);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) setFile(fileInput.files[0]);
+  });
+
+  // Расширения, которые принимают разные ручки бэкенда
+  const CLEAN_EXTS   = ['.xlsx', '.xlsm'];
+  const VBA_EXTS     = ['.xlsm', '.xlsb', '.xltm', '.xlam', '.xls', '.xla'];
+  const INSPECT_EXTS = ['.xlsx', '.xlsm', '.xlsb'];
+  const ALL_EXTS     = Array.from(new Set([...CLEAN_EXTS, ...VBA_EXTS, ...INSPECT_EXTS]));
+
+  // Жёсткий лимит на стороне клиента — должен совпадать с сервером (200 МБ)
+  const MAX_FILE_SIZE = 200 * 1024 * 1024;
+
+  function hasExt(name, list) {
+    name = (name || '').toLowerCase();
+    return list.some(e => name.endsWith(e));
+  }
+
+  function setFile(file) {
+    if (!hasExt(file.name, ALL_EXTS)) {
+      showError('Поддерживаются только файлы Excel: ' + ALL_EXTS.join(', '));
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      showError('Файл слишком большой ('
+        + (file.size / 1024 / 1024).toFixed(1)
+        + ' МБ). Максимум — '
+        + (MAX_FILE_SIZE / 1024 / 1024) + ' МБ.');
+      return;
+    }
+    currentFile = file;
+    fileNameEl.textContent = file.name + ' (' + (file.size / 1024 / 1024).toFixed(1) + ' МБ)';
+    fileSelected.classList.add('visible');
+
+    // Включаем только те операции, которые реально применимы к этому формату
+    if (btnAnalyze)   btnAnalyze.disabled   = !hasExt(file.name, CLEAN_EXTS);
+    if (btnClean)     btnClean.disabled     = !hasExt(file.name, CLEAN_EXTS);
+    if (btnUnlockVba)     btnUnlockVba.disabled     = !hasExt(file.name, VBA_EXTS);
+    if (btnInspect)       btnInspect.disabled       = !hasExt(file.name, INSPECT_EXTS);
+    if (btnAnalyzeMacros) btnAnalyzeMacros.disabled = !hasExt(file.name, VBA_EXTS);
+    if (btnFixReport)     btnFixReport.disabled     = !hasExt(file.name, VBA_EXTS);
+
+    hideError();
+    if (analysisBlock) analysisBlock.classList.remove('visible');
+    if (crackResult)   crackResult.style.display = 'none';
+  }
+
+  // --- Конфликт опций ---
+  function checkConflict() {
+    if (optClearAll.checked && optClearFills.checked) {
+      conflictHint.classList.add('visible');
+    } else {
+      conflictHint.classList.remove('visible');
+    }
+  }
+  optClearAll.addEventListener('change', checkConflict);
+  optClearFills.addEventListener('change', checkConflict);
+
+  // --- Анализ ---
+  btnAnalyze.addEventListener('click', async () => {
+    if (!currentFile) return;
+    setStatus('Анализируем файл...');
+    hideError();
+
+    const fd = new FormData();
+    fd.append('file', currentFile);
+
+    try {
+      const resp = await fetch('/analyze/', { method: 'POST', body: fd });
+      const data = await resp.json();
+      if (!resp.ok) { showError(data.error || 'Ошибка анализа'); return; }
+      renderAnalysis(data);
+    } catch(e) {
+      showError('Ошибка соединения: ' + e.message);
+    } finally {
+      clearStatus();
+    }
+  });
+
+  function renderAnalysis(data) {
+    let html = '';
+
+    // Зашифрованный файл — обычный анализ невозможен
+    if (data.is_encrypted) {
+      html += `<div class="analysis-item warn">
+        <span class="analysis-icon">🔐</span>
+        <div><strong>Файл зашифрован паролем на открытие</strong>
+          <div class="analysis-details">
+            Внутрь заглянуть невозможно, пока не снят пароль.
+            Используйте блок «Пароль на открытие файла» ниже —
+            введите известный пароль или запустите подбор.
+          </div>
+        </div>
+      </div>`;
+      analysisContent.innerHTML = html;
+      analysisBlock.classList.add('visible');
+      return;
+    }
+
+    // Листы
+    if (data.sheets && data.sheets.length) {
+      html += `<div class="analysis-item info">
+        <span class="analysis-icon">📋</span>
+        <div>Листов в файле: <strong>${data.sheets.length}</strong>
+          <div class="analysis-details">${data.sheets.join(', ')}</div>
+        </div>
+      </div>`;
+    }
+
+    // Используемый диапазон
+    if (!data.used_range_ok) {
+      html += `<div class="analysis-item warn">
+        <span class="analysis-icon">⚠️</span>
+        <div><strong>Используемый диапазон завышен</strong> — рекомендуется исправить
+          <div class="analysis-details">${(data.used_range_issues || []).join('<br>')}</div>
+        </div>
+      </div>`;
+    } else {
+      html += `<div class="analysis-item ok">
+        <span class="analysis-icon">✅</span>
+        <div>Используемый диапазон в порядке</div>
+      </div>`;
+    }
+
+    // Условное форматирование по цвету
+    if (data.has_conditional_color) {
+      html += `<div class="analysis-item warn">
+        <span class="analysis-icon">🎨</span>
+        <div><strong>Найдено условное форматирование</strong> (цвет/заливка)
+          <div class="analysis-details">${(data.conditional_color_details || []).join('<br>')}</div>
+        </div>
+      </div>`;
+    }
+
+    // Внешние связи
+    if (data.has_external_links) {
+      html += `<div class="analysis-item warn">
+        <span class="analysis-icon">🔗</span>
+        <div><strong>Есть внешние связи</strong> — файл может запрашивать обновление при открытии</div>
+      </div>`;
+    } else {
+      html += `<div class="analysis-item ok">
+        <span class="analysis-icon">✅</span>
+        <div>Внешних связей не обнаружено</div>
+      </div>`;
+    }
+
+    // Примечания
+    if (data.has_comments) {
+      html += `<div class="analysis-item info">
+        <span class="analysis-icon">💬</span>
+        <div>В файле есть примечания к ячейкам</div>
+      </div>`;
+    }
+
+    // Гиперссылки
+    if (data.has_hyperlinks) {
+      html += `<div class="analysis-item info">
+        <span class="analysis-icon">🔗</span>
+        <div>В файле есть гиперссылки</div>
+      </div>`;
+    }
+
+    // Формулы
+    if (data.has_formulas) {
+      html += `<div class="analysis-item info">
+        <span class="analysis-icon">🧮</span>
+        <div>В файле есть формулы</div>
+      </div>`;
+    }
+
+    // Условное форматирование (любое)
+    if (data.has_conditional_formatting && !data.has_conditional_color) {
+      html += `<div class="analysis-item info">
+        <span class="analysis-icon">🎨</span>
+        <div>В файле есть условное форматирование</div>
+      </div>`;
+    }
+
+    // Защита книги (структура/окна)
+    if (data.has_workbook_protection) {
+      html += `<div class="analysis-item warn">
+        <span class="analysis-icon">🔐</span>
+        <div><strong>Установлена защита книги</strong> (структура / окна) — может быть с паролем</div>
+      </div>`;
+    }
+
+    // Защищённые листы
+    if (data.protected_sheets && data.protected_sheets.length) {
+      html += `<div class="analysis-item warn">
+        <span class="analysis-icon">🔒</span>
+        <div><strong>Защищённые листы:</strong> ${data.protected_sheets.join(', ')}</div>
+      </div>`;
+    } else {
+      html += `<div class="analysis-item ok">
+        <span class="analysis-icon">✅</span>
+        <div>Защищённых листов нет</div>
+      </div>`;
+    }
+
+    analysisContent.innerHTML = html;
+    analysisBlock.classList.add('visible');
+  }
+
+  // --- Очистка ---
+  btnClean.addEventListener('click', async () => {
+    if (!currentFile) return;
+
+    const optRemoveComments   = document.getElementById('opt_remove_comments').checked;
+    const optRemoveCf         = document.getElementById('opt_remove_cf').checked;
+    const optRemoveHyperlinks = document.getElementById('opt_remove_hyperlinks').checked;
+    const optRemoveFormulas   = document.getElementById('opt_remove_formulas').checked;
+    const optRemoveWbProt     = document.getElementById('opt_remove_wb_protection').checked;
+
+    const anyOption = [
+      document.getElementById('opt_fix_range').checked,
+      optClearAll.checked,
+      optClearFills.checked,
+      document.getElementById('opt_remove_protection').checked,
+      document.getElementById('opt_break_links').checked,
+      optRemoveComments,
+      optRemoveCf,
+      optRemoveHyperlinks,
+      optRemoveFormulas,
+      optRemoveWbProt,
+    ].some(Boolean);
+
+    if (!anyOption) {
+      showError('Выберите хотя бы одну операцию');
+      return;
+    }
+
+    setStatus('Обрабатываем файл...');
+    hideError();
+    btnClean.disabled = true;
+
+    const fd = new FormData();
+    fd.append('file', currentFile);
+    fd.append('fix_used_range',                document.getElementById('opt_fix_range').checked);
+    fd.append('clear_all_formatting',          optClearAll.checked);
+    fd.append('clear_fills_borders',           optClearFills.checked && !optClearAll.checked);
+    fd.append('remove_sheet_protection',       document.getElementById('opt_remove_protection').checked);
+    fd.append('break_external_links',          document.getElementById('opt_break_links').checked);
+    fd.append('remove_comments',               optRemoveComments);
+    fd.append('remove_conditional_formatting', optRemoveCf);
+    fd.append('remove_hyperlinks',             optRemoveHyperlinks);
+    fd.append('remove_formulas_keep_values',   optRemoveFormulas);
+    fd.append('remove_workbook_protection',    optRemoveWbProt);
+    const optOptimizeDepsEl = document.getElementById('opt_optimize_deps');
+    fd.append('optimize_dependencies',         !!(optOptimizeDepsEl && optOptimizeDepsEl.checked));
+
+    try {
+      const resp = await fetch('/clean/', { method: 'POST', body: fd });
+      if (!resp.ok) {
+        const data = await resp.json();
+        showError(data.error || 'Ошибка обработки');
+        return;
+      }
+
+      // Скачиваем файл
+      const blob = await resp.blob();
+      const disp = resp.headers.get('Content-Disposition') || '';
+      let fname = 'cleaned.xlsx';
+      const m = disp.match(/filename="?([^"]+)"?/);
+      if (m) fname = m[1];
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+    } catch(e) {
+      showError('Ошибка соединения: ' + e.message);
+    } finally {
+      clearStatus();
+      btnClean.disabled = false;
+    }
+  });
+
+  // --- Снятие пароля с VBA-проекта (макросы) ---
+    btnUnlockVba.addEventListener('click', async () => {
+      if (!currentFile) return;
+      btnUnlockVba.disabled = true;
+      setStatus('Снимаем защиту VBA-проекта...');
+      hideError();
+      vbaResult.style.display = 'none';
+
+      const fd = new FormData();
+      fd.append('file', currentFile);
+
+      try {
+        const resp = await fetch('/unlock-vba/', { method: 'POST', body: fd });
+        const ctype = resp.headers.get('Content-Type') || '';
+
+        if (ctype.includes('application/json')) {
+          const data = await resp.json();
+          if (!resp.ok) {
+            paintBox(vbaResult, 'error', data.error || 'Ошибка снятия защиты');
+          } else if (data.changed === false) {
+            paintBox(vbaResult, 'warn', data.message || 'Защита VBA не найдена');
+          } else {
+            paintBox(vbaResult, 'error', 'Неожиданный ответ сервера');
+          }
+          return;
+        }
+
+        const patches = resp.headers.get('X-VBA-Patches') || '?';
+        const message = resp.headers.get('X-VBA-Message') || 'Защита снята';
+        const blob = await resp.blob();
+        const disp = resp.headers.get('Content-Disposition') || '';
+        let fname = 'unlocked' + (currentFile.name.match(/\.[^.]+$/) || ['.xlsm'])[0];
+        const m = disp.match(/filename="?([^"]+)"?/);
+        if (m) fname = m[1];
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = fname;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+
+        paintBox(vbaResult, 'ok',
+          `Защита VBA снята. Заменено ключей: ${patches}.\n${message}`);
+      } catch(e) {
+        paintBox(vbaResult, 'error', 'Ошибка соединения: ' + e.message);
+      } finally {
+        clearStatus();
+        btnUnlockVba.disabled = false;
+      }
+    });
+
+    // --- Аудит зависимостей ---
+    btnInspect.addEventListener('click', async () => {
+      if (!currentFile) return;
+      btnInspect.disabled = true;
+      setStatus('Анализируем зависимости...');
+      hideError();
+      inspectResult.style.display = 'none';
+      inspectReportBlock.style.display = 'none';
+
+      const fd = new FormData();
+      fd.append('file', currentFile);
+
+      try {
+        const resp = await fetch('/inspect-links/', { method: 'POST', body: fd });
+        const data = await resp.json();
+        if (!resp.ok) {
+          paintBox(inspectResult, 'error', data.error || 'Ошибка анализа');
+          return;
+        }
+        renderInspectReport(data);
+      } catch(e) {
+        paintBox(inspectResult, 'error', 'Ошибка соединения: ' + e.message);
+      } finally {
+        clearStatus();
+        btnInspect.disabled = false;
+      }
+    });
+
+    function renderInspectReport(d) {
+      if (d.is_encrypted) {
+        paintBox(inspectResult, 'warn',
+          'Файл зашифрован — снимите пароль на открытие и повторите анализ.');
+        return;
+      }
+
+      const summary = [];
+      summary.push(`Размер файла: ${d.file_size_kb} КБ (распакованный: ${d.uncompressed_size_kb} КБ, частей: ${d.parts_total})`);
+      if (d.is_macro_enabled) summary.push('Файл содержит VBA-проект (макросы)');
+      if (d.is_binary_xlsb)  summary.push('Формат .xlsb — анализ формул недоступен');
+
+      let html = '<div class="card" style="margin-top:0;">';
+      html += '<div class="card-title">Отчёт об открытии</div>';
+      html += '<div style="font-size:0.88rem; color:#374151; margin-bottom:12px;">'
+           +  summary.map(x => '• ' + escapeHtml(x)).join('<br>') + '</div>';
+
+      if (d.recommendations && d.recommendations.length) {
+        html += '<div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:12px 14px; margin-bottom:14px;">';
+        html += '<div style="font-weight:600; color:#92400e; margin-bottom:8px;">Что замедляет открытие</div>';
+        html += '<ul style="margin:0; padding-left:18px; color:#78350f; font-size:0.9rem; line-height:1.5;">';
+        for (const r of d.recommendations) html += '<li>' + escapeHtml(r) + '</li>';
+        html += '</ul></div>';
+      }
+
+      if (d.external_links && d.external_links.length) {
+        html += inspectSection('Внешние связи на другие книги (' + d.external_links.length + ')',
+          d.external_links.map(e => {
+            const tag = e.looks_remote ? ' <span style="color:#b91c1c;">[удалённый источник]</span>' : '';
+            return escapeHtml(e.target || e.part) + tag;
+          }).join('<br>'));
+      }
+
+      if (d.connections && d.connections.length) {
+        html += inspectSection('Подключения к данным (' + d.connections.length + ')',
+          d.connections.map(c => {
+            const refresh = c.refresh_on_open ? ' <span style="color:#b91c1c;">[обновляется при открытии]</span>' : '';
+            const cs = c.connection_preview
+              ? '<br><span style="color:#6b7280; font-size:0.82rem;">' + escapeHtml(c.connection_preview) + '</span>'
+              : '';
+            return escapeHtml(c.name || '(без имени)') + refresh + cs;
+          }).join('<hr style="border:none;border-top:1px dashed #e5e7eb;margin:6px 0;">'));
+      }
+
+      if (d.pivot_cache_parts) {
+        html += inspectSection('Кэш сводных таблиц',
+          `Частей: ${d.pivot_cache_parts}, общий размер: ${d.pivot_cache_size_kb} КБ`);
+      }
+      if (d.query_tables) {
+        html += inspectSection('QueryTables', 'Таблиц запросов: ' + d.query_tables);
+      }
+      if (d.embedded_objects) {
+        html += inspectSection('Встроенные OLE-объекты',
+          `Объектов: ${d.embedded_objects}, размер: ${d.embedded_objects_size_kb} КБ`);
+      }
+      if (d.large_media && d.large_media.length) {
+        html += inspectSection('Крупные изображения (>500 КБ)',
+          d.large_media.map(m => escapeHtml(m.name) + ' — ' + m.size_kb + ' КБ').join('<br>'));
+      }
+      if (d.defined_names_external && d.defined_names_external.length) {
+        html += inspectSection('Имена со ссылками на внешние книги (' + d.defined_names_external.length + ')',
+          d.defined_names_external.map(n => '<strong>' + escapeHtml(n.name) + '</strong>: ' + escapeHtml(n.refers_to)).join('<br>'));
+      }
+      const vol = d.volatile_functions || {};
+      const volEntries = Object.entries(vol);
+      if (volEntries.length) {
+        html += inspectSection('Волатильные функции',
+          volEntries.map(([k, v]) => k + ': ' + v).join(', '));
+      }
+      if (d.shared_strings_size_kb || d.styles_size_kb) {
+        html += inspectSection('Служебные части',
+          `sharedStrings.xml: ${d.shared_strings_size_kb} КБ, styles.xml: ${d.styles_size_kb} КБ`);
+      }
+      if (d.biggest_parts && d.biggest_parts.length) {
+        html += inspectSection('Самые крупные части пакета (топ-8)',
+          d.biggest_parts.map(p => escapeHtml(p.name) + ' — ' + p.size_kb + ' КБ').join('<br>'));
+      }
+
+      html += '</div>';
+      inspectReportBlock.innerHTML = html;
+      inspectReportBlock.style.display = 'block';
+      paintBox(inspectResult, 'ok',
+        'Анализ готов. Чтобы оптимизировать — включите «Оптимизировать зависимости» и/или «Разорвать внешние связи» в опциях очистки и нажмите «Очистить и скачать».');
+    }
+
+    function inspectSection(title, body) {
+      return '<div style="margin-bottom:12px;">'
+           + '<div style="font-weight:600; color:#374151; margin-bottom:4px; font-size:0.9rem;">'
+           + escapeHtml(title) + '</div>'
+           + '<div style="font-size:0.86rem; color:#4b5563; line-height:1.5; padding-left:8px; border-left:3px solid #e5e7eb;">'
+           + body + '</div></div>';
+    }
+
+    // --- Скачивание текстового отчёта с правками VBA ---
+    btnFixReport.addEventListener('click', async () => {
+      if (!currentFile) return;
+      btnFixReport.disabled = true;
+      setStatus('Готовим отчёт с правками...');
+      hideError();
+      macrosResult.style.display = 'none';
+
+      const fd = new FormData();
+      fd.append('file', currentFile);
+
+      try {
+        const resp = await fetch('/macros-fix-report/', { method: 'POST', body: fd });
+        if (!resp.ok) {
+          let msg = 'Ошибка формирования отчёта';
+          try { const j = await resp.json(); msg = j.error || msg; } catch(_) {}
+          paintBox(macrosResult, 'error', msg);
+          return;
+        }
+        const blob = await resp.blob();
+        // Имя файла берём из заголовка Content-Disposition, иначе делаем сами
+        let fname = (currentFile.name.replace(/\.[^.]+$/, '') || 'macros') + '__vba_fix_report.txt';
+        const cd = resp.headers.get('Content-Disposition') || '';
+        const m = cd.match(/filename="?([^"]+)"?/i);
+        if (m) fname = m[1];
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = fname;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+
+        paintBox(macrosResult, 'ok',
+          'Отчёт скачан. Откройте редактор VBA (Alt+F11) в Excel и применяйте правки '
+          + 'построчно. Сам файл не изменён — это безопаснее всего.');
+      } catch (e) {
+        paintBox(macrosResult, 'error', 'Ошибка соединения: ' + e.message);
+      } finally {
+        clearStatus();
+        btnFixReport.disabled = false;
+      }
+    });
+
+    // --- Анализ макросов VBA ---
+    btnAnalyzeMacros.addEventListener('click', async () => {
+      if (!currentFile) return;
+      btnAnalyzeMacros.disabled = true;
+      setStatus('Анализируем макросы...');
+      hideError();
+      macrosResult.style.display = 'none';
+      macrosReportBlock.style.display = 'none';
+
+      const fd = new FormData();
+      fd.append('file', currentFile);
+
+      try {
+        const resp = await fetch('/analyze-macros/', { method: 'POST', body: fd });
+        const data = await resp.json();
+        if (!resp.ok) {
+          paintBox(macrosResult, 'error', data.error || 'Ошибка анализа макросов');
+          return;
+        }
+        renderMacrosReport(data);
+      } catch (e) {
+        paintBox(macrosResult, 'error', 'Ошибка соединения: ' + e.message);
+      } finally {
+        clearStatus();
+        btnAnalyzeMacros.disabled = false;
+      }
+    });
+
+    function renderMacrosReport(d) {
+      if (d.error) {
+        paintBox(macrosResult, 'error', d.error);
+        return;
+      }
+      if (!d.has_macros) {
+        paintBox(macrosResult, 'ok',
+          (d.note && d.note.trim())
+            ? d.note
+            : 'В файле не найден VBA-проект (vbaProject.bin отсутствует).');
+        return;
+      }
+
+      const sevColor = { error:'#991b1b', warn:'#92400e', info:'#1e40af' };
+      const sevBg    = { error:'#fef2f2', warn:'#fffbeb', info:'#eff6ff' };
+      const sevBd    = { error:'#fecaca', warn:'#fde68a', info:'#bfdbfe' };
+      const sevTitle = { error:'Критично — тормозит/ломает',
+                         warn: 'Стоит исправить',
+                         info: 'Информация и хорошие практики' };
+
+      let html = '<div class="card" style="margin-top:0;">';
+      html += '<div class="card-title">Отчёт по макросам</div>';
+
+      const summary = [];
+      summary.push('Найдено модулей: ' + (d.modules_count || (d.modules ? d.modules.length : 0)));
+      summary.push('Всего строк кода: ' + (d.total_lines || 0));
+      summary.push('Точный режим (oletools): ' + (d.oletools_available ? 'да' : 'нет — встроенный парсер'));
+      if (d.note) summary.push(d.note);
+      html += '<div style="font-size:0.88rem; color:#374151; margin-bottom:12px;">'
+            + summary.map(x => '• ' + escapeHtml(x)).join('<br>') + '</div>';
+
+      if (d.findings && d.findings.length) {
+        const grouped = { error:[], warn:[], info:[] };
+        for (const f of d.findings) (grouped[f.severity] || grouped.info).push(f);
+        for (const sev of ['error','warn','info']) {
+          const list = grouped[sev];
+          if (!list.length) continue;
+          html += '<div style="background:' + sevBg[sev] + '; border:1px solid ' + sevBd[sev]
+               + '; border-radius:8px; padding:12px 14px; margin-bottom:12px;">';
+          html += '<div style="font-weight:600; color:' + sevColor[sev]
+               + '; margin-bottom:8px;">' + escapeHtml(sevTitle[sev]) + ' (' + list.length + ')</div>';
+          html += '<ul style="margin:0; padding-left:18px; color:' + sevColor[sev]
+               + '; font-size:0.88rem; line-height:1.55;">';
+          for (const f of list) {
+            let line = escapeHtml(f.message || f.code || '');
+            if (f.code)  line = '<strong>[' + escapeHtml(f.code) + ']</strong> ' + line;
+            if (f.count && f.count > 1) line += ' <span style="opacity:0.75;">×' + f.count + '</span>';
+            html += '<li style="margin-bottom:6px;">' + line + '</li>';
+          }
+          html += '</ul></div>';
+        }
+      } else {
+        html += '<div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:12px 14px; margin-bottom:12px; color:#166534; font-size:0.9rem;">'
+             +  'Антипаттернов не найдено — код выглядит чистым.</div>';
+      }
+
+      if (d.modules && d.modules.length) {
+        html += '<div style="font-weight:600; color:#374151; margin:6px 0 8px; font-size:0.9rem;">Модули</div>';
+        html += '<div style="font-size:0.85rem; color:#4b5563; line-height:1.5; padding-left:8px; border-left:3px solid #e5e7eb;">';
+        for (const m of d.modules) {
+          html += '<div>' + escapeHtml(m.name)
+               + ' <span style="opacity:0.7;">(' + escapeHtml(m.kind || 'module')
+               + ', ' + (m.lines || 0) + ' строк, ' + (m.size || 0) + ' Б)</span></div>';
+        }
+        html += '</div>';
+      }
+
+      html += '</div>';
+      macrosReportBlock.innerHTML = html;
+      macrosReportBlock.style.display = 'block';
+      paintBox(macrosResult, 'ok',
+        'Готово. Замечания сгруппированы по важности — начните с «Критично».');
+    }
+
+    function escapeHtml(t) {
+      return String(t).replace(/[&<>"']/g, c =>
+        ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function paintBox(el, kind, msg) {
+      const styles = {
+        ok:    { bg:'#f0fdf4', border:'#bbf7d0', color:'#166534' },
+        warn:  { bg:'#fffbeb', border:'#fde68a', color:'#92400e' },
+        error: { bg:'#fef2f2', border:'#fecaca', color:'#991b1b' },
+      };
+      const st = styles[kind] || styles.warn;
+      el.style.background = st.bg;
+      el.style.border = '1px solid ' + st.border;
+      el.style.color = st.color;
+      el.style.whiteSpace = 'pre-line';
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    function showHint(msg) {
+      if (!hintBox) {
+        hintBox = document.createElement('div');
+        hintBox.style.cssText = 'margin-top:10px; padding:10px 12px; border-radius:8px; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; font-size:0.85rem;';
+        fileSelected.parentNode.appendChild(hintBox);
+      }
+      hintBox.textContent = msg;
+      hintBox.style.display = 'block';
+    }
+    function hideHint() { if (hintBox) hintBox.style.display = 'none'; }
+
+  // --- Утилиты ---
+  function setStatus(msg) {
+    statusText.textContent = msg;
+    statusLine.classList.add('visible');
+  }
+  function clearStatus() {
+    statusLine.classList.remove('visible');
+  }
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.classList.add('visible');
+  }
+  function hideError() {
+    errorBox.classList.remove('visible');
+  }
+</script>
+</body>
+</html>
